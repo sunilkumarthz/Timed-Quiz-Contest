@@ -596,12 +596,12 @@ border: 2px solid #fff;
 }
 
 .tqc-score-value {
-  color: #27ae60;
+  color: #fff;
 }
 
 .tqc-score-label {
   font-size: 18px;
-  color: #7f8c8d;
+  color: #f2f2f2;
   font-weight: 400;
 }
 
@@ -840,7 +840,7 @@ border: 2px solid #fff;
 
 /* Completed Message */
 .tqc-completed {
-  background: white;
+  background: #3c5bea;
   border-radius: 12px;
   padding: 30px;
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
@@ -851,9 +851,11 @@ border: 2px solid #fff;
   color: #fff;
   margin-bottom: 15px;
 }
-
+.tqc-completed p {
+  color: #fff;
+}
 .tqc-score-summary {
-  background: #f8f9fa;
+  background: #d8613c;
   border-radius: 8px;
   padding: 20px;
   margin-top: 20px;
@@ -1045,7 +1047,7 @@ border: 2px solid #fff;
 
 .tqc-score {
   font-weight: 600;
-  color: #27ae60;
+  color: #fff;
   text-align: center;
 }
 
@@ -1130,7 +1132,7 @@ border: 2px solid #fff;
 
 .tqc-score {
   font-weight: 600;
-  color: #27ae60;
+  color: #fff;
   text-align: center;
 }
 
@@ -1210,7 +1212,7 @@ border: 2px solid #fff;
     #3498db 0deg 60deg,
     #e74c3c 60deg 120deg,
     #f39c12 120deg 180deg,
-    #27ae60 180deg 240deg,
+    #fff 180deg 240deg,
     #9b59b6 240deg 300deg,
     #1abc9c 300deg 360deg
   );
@@ -1436,7 +1438,7 @@ border: 2px solid #fff;
 
 .tqc-winner-message {
   font-size: 18px;
-  color: #27ae60;
+  color: #fff;
   font-weight: 600;
   margin-top: 15px;
 }
@@ -2287,7 +2289,7 @@ border: 2px solid #fff;
     #3498db 0deg 60deg,
     #e74c3c 60deg 120deg,
     #f39c12 120deg 180deg,
-    #27ae60 180deg 240deg,
+    #fff 180deg 240deg,
     #9b59b6 240deg 300deg,
     #1abc9c 300deg 360deg
   );

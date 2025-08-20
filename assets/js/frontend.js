@@ -1571,6 +1571,7 @@
       resultHtml += '</div>';
 
       // Show the result
+      $('.tqc-single-question-mode').hide();
       $('#tqc-result').show().html(resultHtml);
     },
 
