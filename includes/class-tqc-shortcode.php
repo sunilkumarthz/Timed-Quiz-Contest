@@ -103,40 +103,51 @@ class TQC_Shortcode
                         ?>
                         <div class="tqc-prize-distribution">
                             <div class="tqc-prizes">
-                                <?php foreach ($prize_distribution as $category => $prize): ?>
-                                    <div class="tqc-prize-category">
-                                        <div class="tqc-prize-header">
-                                            <h5><?php echo esc_html($prize['title']); ?></h5>
+                                <?php
+                                foreach ($prize_distribution as $category => $prize):
 
-                                            <!-- Prize Image -->
-                                            <?php if (!empty($prize['prize_image_url'])): ?>
-                                                <div class="tqc-prize-image">
-                                                    <img src="<?php echo esc_url($prize['prize_image_url']); ?>" alt="<?php echo esc_attr($prize['prize']); ?>" class="tqc-prize-image-display">
-                                                </div>
-                                            <?php endif; ?>
+                                    if (!empty($prize['title'])):
 
-                                            <!-- Multiple Sponsors -->
-                                            <?php if (!empty($prize['sponsor_ids']) && is_array($prize['sponsor_ids'])): ?>
-                                                <div class="tqc-prize-sponsors">
-                                                    <span class="tqc-sponsor-label"><?php _e('Sponsored by:', 'timed-quiz-contest'); ?></span>
-                                                    <div class="tqc-sponsor-list">
-                                                        <?php foreach ($prize['sponsor_ids'] as $sponsor_id): ?>
-                                                            <?php if (isset($sponsors[$sponsor_id])): ?>
-                                                                <div class="tqc-prize-sponsor">
-                                                                    <span class="tqc-sponsor-name"><?php echo esc_html($sponsors[$sponsor_id]['name']); ?></span>
-                                                                    <?php if (!empty($sponsors[$sponsor_id]['logo_url'])): ?>
-                                                                        <img src="<?php echo esc_url($sponsors[$sponsor_id]['logo_url']); ?>" alt="<?php echo esc_attr($sponsors[$sponsor_id]['name']); ?>" class="tqc-sponsor-logo-small">
-                                                                    <?php endif; ?>
-                                                                </div>
-                                                            <?php endif; ?>
-                                                        <?php endforeach; ?>
+                                ?>
+                                        <div class="tqc-prize-category">
+                                            <div class="tqc-prize-header">
+                                                <h5><?php echo esc_html($prize['title']); ?></h5>
+
+                                                <!-- Prize Image -->
+                                                <?php if (!empty($prize['prize_image_url'])): ?>
+                                                    <div class="tqc-prize-image">
+                                                        <img src="<?php echo esc_url($prize['prize_image_url']); ?>" alt="<?php echo esc_attr($prize['prize']); ?>" class="tqc-prize-image-display">
                                                     </div>
-                                                </div>
-                                            <?php endif; ?>
+                                                <?php endif; ?>
+
+
+                                                <p class="tqc-prize-description"><?php echo esc_html($prize['prize']); ?></p>
+
+                                                <!-- Multiple Sponsors -->
+                                                <?php if (!empty($prize['sponsor_ids']) && is_array($prize['sponsor_ids'])): ?>
+                                                    <div class="tqc-prize-sponsors">
+                                                        <span class="tqc-sponsor-label"><?php _e('Sponsored by:', 'timed-quiz-contest'); ?></span>
+                                                        <div class="tqc-sponsor-list">
+                                                            <?php foreach ($prize['sponsor_ids'] as $sponsor_id): ?>
+                                                                <?php if (isset($sponsors[$sponsor_id])): ?>
+                                                                    <div class="tqc-prize-sponsor">
+                                                                        <span class="tqc-sponsor-name"><?php echo esc_html($sponsors[$sponsor_id]['name']); ?></span>
+                                                                        <?php if (!empty($sponsors[$sponsor_id]['logo_url'])): ?>
+                                                                            <img src="<?php echo esc_url($sponsors[$sponsor_id]['logo_url']); ?>" alt="<?php echo esc_attr($sponsors[$sponsor_id]['name']); ?>" class="tqc-sponsor-logo-small">
+                                                                        <?php endif; ?>
+                                                                    </div>
+                                                                <?php endif; ?>
+                                                            <?php endforeach; ?>
+                                                        </div>
+                                                    </div>
+                                                <?php endif; ?>
+                                            </div>
+
                                         </div>
-                                        <p class="tqc-prize-description"><?php echo esc_html($prize['prize']); ?></p>
-                                    </div>
-                                <?php endforeach; ?>
+                                <?php
+                                    endif;
+                                endforeach;
+                                ?>
                             </div>
                         </div>
                     </div>
@@ -226,7 +237,7 @@ class TQC_Shortcode
                         <span class="tqc-progress-text">Question <span id="tqc-current-question">1</span> of <?php echo count($questions); ?></span>
                     </div>
 
-                    <form id="tqc-quiz-form" class="tqc-quiz-form" data-single-mode="1" data-enable-skip="<?php echo $enable_skip; ?>" data-skip-points="<?php echo $skip_negative_points; ?>">
+                    <form id="tqc-quiz-form" class="tqc-quiz-form" data-single-mode="1" data-auto-submit="1" data-enable-skip="<?php echo $enable_skip; ?>" data-skip-points="<?php echo $skip_negative_points; ?>">
                         <?php wp_nonce_field('tqc_quiz_submission', 'tqc_quiz_nonce'); ?>
                         <input type="hidden" name="quiz_id" value="<?php echo esc_attr($quiz->id); ?>">
                         <input type="hidden" name="user_id" value="<?php echo esc_attr($user->id); ?>">

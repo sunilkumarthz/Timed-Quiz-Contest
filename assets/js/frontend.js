@@ -370,7 +370,7 @@
       if (this.state.singleQuestionMode) {
         const nextButtons = $('.tqc-btn-next');
         const skipButtons = $('.tqc-btn-skip');
-        
+
         // Check if we have buttons but they might not be working
         // This is a simple check - if we have buttons, try rebinding events
         if (nextButtons.length > 0 || skipButtons.length > 0) {
@@ -386,12 +386,12 @@
         const nextButtons = $('.tqc-btn-next');
         const skipButtons = $('.tqc-btn-skip');
         const submitButtons = $('#tqc-submit-quiz');
-        
+
         console.log('=== BUTTON STATUS LOG ===');
         console.log('Next buttons found:', nextButtons.length);
         console.log('Skip buttons found:', skipButtons.length);
         console.log('Submit buttons found:', submitButtons.length);
-        
+
         nextButtons.each(function (index) {
           const $btn = $(this);
           const $slide = $btn.closest('.tqc-question-slide');
@@ -404,7 +404,7 @@
             questionId: $slide.data('question-id'),
           });
         });
-        
+
         skipButtons.each(function (index) {
           const $btn = $(this);
           const $slide = $btn.closest('.tqc-question-slide');
@@ -417,7 +417,7 @@
             questionId: $slide.data('question-id'),
           });
         });
-        
+
         submitButtons.each(function (index) {
           const $btn = $(this);
           console.log(`Submit button ${index}:`, {
@@ -786,6 +786,7 @@
 
       // Prepare submission data
       const formData = new FormData(form[0]);
+      formData.append('action', 'tqc_submit_quiz');
       formData.append('single_question_mode', '1');
       formData.append('answers_data', JSON.stringify(this.state.answers));
       formData.append(
@@ -810,18 +811,27 @@
         contentType: false,
         success: function (response) {
           console.log('Submission response:', response);
-          if (response.success) {
+          if (response && response.success) {
+            self.state.quizCompleted = true;
             self.showResult(response.data);
-          } else {
+          } else if (response && response.data) {
             self.showMessage(
               'error',
               response.data.message || 'Submission failed'
             );
+            // Show form again if submission failed
+            form.show();
+          } else {
+            self.showMessage('error', 'Unexpected response from server.');
+            // Show form again if submission failed
+            form.show();
           }
         },
         error: function (xhr, status, error) {
           console.error('Submission error:', error);
           self.showMessage('error', 'Network error. Please try again.');
+          // Show form again if submission failed
+          form.show();
         },
         complete: function () {
           $('#tqc-calculating').hide();
@@ -846,13 +856,18 @@
         data: form.serialize() + '&action=tqc_submit_quiz',
         success: function (response) {
           console.log('Submission response:', response);
-          if (response.success) {
+          if (response && response.success) {
+            self.state.quizCompleted = true;
             self.showResult(response.data);
-          } else {
+          } else if (response && response.data) {
             self.showMessage(
               'error',
               response.data.message || 'Submission failed'
             );
+            // Show form again if submission failed
+            form.show();
+          } else {
+            self.showMessage('error', 'Unexpected response from server.');
             // Show form again if submission failed
             form.show();
           }
@@ -978,16 +993,25 @@
       // Show time up message
       this.showMessage('warning', tqc_ajax.strings.time_up || 'Time is up!');
 
+      console.log("// Auto-submit quiz if enabled");
       // Auto-submit quiz if enabled
+
+      console.log(this.state);
       if (this.state.autoSubmitEnabled) {
+        console.log("Hey Buddy");
         this.autoSubmitQuiz();
       } else {
+
+        console.log("If auto-submit is not enabled");
         // If auto-submit is not enabled, we still need to submit
         // but we'll do it manually by showing the submit button
         const submitBtn = $('#tqc-submit-quiz');
         if (submitBtn.length > 0) {
           submitBtn.show();
         }
+
+        // Show submit button for final submission
+        this.handleQuizCompletion();
       }
     },
 
@@ -1033,12 +1057,16 @@
           nonce: tqc_ajax.nonce
         },
         success: function (response) {
-          if (response.success) {
-            // Show success message
-            TQCFrontend.showMessage('success', response.data.message || 'Quiz auto-submitted successfully.');
-          } else {
+          if (response && response.success) {
+            // Show the result
+            TQCFrontend.state.quizCompleted = true;
+            TQCFrontend.showResult(response.data);
+          } else if (response && response.data) {
             // Show error message
             TQCFrontend.showMessage('error', response.data.message || 'Error auto-submitting quiz.');
+          } else {
+            // Show generic error message
+            TQCFrontend.showMessage('error', 'Unexpected response from server.');
           }
         },
         error: function (xhr, status, error) {
@@ -1345,12 +1373,47 @@
         type: 'POST',
         data: form.serialize() + '&action=tqc_register_user',
         success: function (response) {
-          if (response.success) {
-            // Reload the page to show the quiz interface
-            location.reload();
-          } else {
+          if (response && response.success) {
+            // Hide registration form and show quiz interface without page refresh
+            $('.tqc-registration').hide();
+
+            // Add a loading message while we fetch the quiz interface
+            $('.tqc-container').append('<div class="tqc-loading-quiz"><p>Loading quiz interface...</p></div>');
+
+            // Fetch the quiz interface via AJAX
+            $.ajax({
+              url: window.location.href,
+              type: 'GET',
+              success: function (data) {
+                // Parse the returned HTML
+                const $data = $(data);
+
+                // Find the quiz interface in the returned HTML
+                const $quizInterface = $data.find('.tqc-quiz-header, .tqc-single-question-mode, .tqc-quiz-form').closest('.tqc-container');
+
+                if ($quizInterface.length > 0) {
+                  // Replace the current container with the quiz interface
+                  $('.tqc-container').replaceWith($quizInterface);
+
+                  // Initialize the quiz interface
+                  TQCFrontend.initializeQuizInterface();
+                } else {
+                  // Fallback: Reload the page if we can't find the quiz interface
+                  location.reload();
+                }
+              },
+              error: function () {
+                // Fallback: Reload the page if AJAX fails
+                location.reload();
+              }
+            });
+          } else if (response && response.data) {
             // Show error message
             TQCFrontend.showMessage('error', response.data.message || 'Registration failed. Please try again.');
+            submitButton.prop('disabled', false).text(originalText);
+          } else {
+            // Show generic error message
+            TQCFrontend.showMessage('error', 'Unexpected response from server.');
             submitButton.prop('disabled', false).text(originalText);
           }
         },
@@ -1362,10 +1425,77 @@
       });
     },
 
+    // Initialize quiz interface after registration
+    initializeQuizInterface: function () {
+      console.log('=== INITIALIZING QUIZ INTERFACE AFTER REGISTRATION ===');
+
+      // Re-initialize components that might be needed
+      this.loadQuizSettings();
+      this.initializeSingleQuestionMode();
+      this.bindEvents();
+      this.initializeTimer();
+      this.initializeProgress();
+
+      // Add beforeunload event to prevent back button/navigation
+      this.addNavigationProtection();
+
+      console.log('Quiz interface initialized successfully');
+    },
+
+    // Add navigation protection to prevent back button and page refresh
+    addNavigationProtection: function () {
+      console.log('=== ADDING NAVIGATION PROTECTION ===');
+
+      // Add beforeunload event listener to warn user about leaving
+      $(window).on('beforeunload.tqc', function (e) {
+        // Check if quiz has been completed
+        if (!TQCFrontend.state.quizCompleted) {
+          // Cancel the event
+          e.preventDefault();
+          // Chrome requires returnValue to be set
+          e.returnValue = '';
+          // Return message for older browsers
+          return '';
+        }
+      });
+
+      // Also prevent back button with history manipulation
+      if (history.pushState) {
+        history.pushState(null, null, window.location.href);
+        $(window).on('popstate.tqc', function (event) {
+          if (!TQCFrontend.state.quizCompleted) {
+            history.pushState(null, null, window.location.href);
+            alert('You cannot go back during the quiz. Please complete the quiz to exit.');
+          }
+        });
+      }
+
+      console.log('Navigation protection added');
+    },
+
+    // Remove navigation protection after quiz completion
+    removeNavigationProtection: function () {
+      console.log('=== REMOVING NAVIGATION PROTECTION ===');
+
+      // Remove beforeunload event listener
+      $(window).off('beforeunload.tqc');
+
+      // Remove popstate event listener
+      $(window).off('popstate.tqc');
+
+      console.log('Navigation protection removed');
+    },
+
     // Show result with enhanced error handling
     showResult: function (data) {
       console.log('Showing result:', data);
-      
+
+      // Remove navigation protection since quiz is completed
+      this.removeNavigationProtection();
+
+      // Clear user session cookies to prevent retaking the quiz
+      this.clearUserSession();
+
       // Create HTML for the result
       let resultHtml = `
         <div class="tqc-completed">
@@ -1379,14 +1509,14 @@
             <p>${tqc_ajax.strings.correct_answers || 'Correct answers:'} ${data.correct_answers} ${tqc_ajax.strings.out_of || 'out of'} ${data.total_questions}</p>
           </div>
       `;
-      
+
       // Add winners section if there are winners
       if (data.winners && data.winners.length > 0) {
         resultHtml += `
           <div class="tqc-winner-section">
             <h3>🏆 ${tqc_ajax.strings.winner_selection || 'Winner Selection'}</h3>
         `;
-        
+
         if (data.winners.length > 1) {
           resultHtml += `
             <p>${tqc_ajax.strings.multiple_winners || 'There are multiple participants with the same top score!'}</p>
@@ -1397,11 +1527,11 @@
             <div id="tqc-wheel-container-result" class="tqc-wheel-container" style="display: none;">
               <div id="tqc-wheel-result" class="tqc-wheel">
           `;
-          
+
           data.winners.forEach(winner => {
             resultHtml += `<div class="tqc-wheel-segment" data-winner="${winner.id}">${winner.full_name}</div>`;
           });
-          
+
           resultHtml += `
               </div>
               <div id="tqc-wheel-pointer-result"></div>
@@ -1434,14 +1564,35 @@
             </div>
           `;
         }
-        
+
         resultHtml += '</div>';
       }
-      
+
       resultHtml += '</div>';
-      
+
       // Show the result
       $('#tqc-result').show().html(resultHtml);
+    },
+
+    // Clear user session cookies to prevent retaking the quiz
+    clearUserSession: function () {
+      console.log('Clearing user session cookies');
+
+      // Get all cookies and clear the ones related to this quiz
+      const cookies = document.cookie.split(";");
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i];
+        const eqPos = cookie.indexOf("=");
+        const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
+
+        // Check if this is a TQC cookie for the current quiz
+        if (name.indexOf('tqc_user_email_') === 0) {
+          // Clear the cookie by setting expiration to past
+          document.cookie = name + '=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/';
+        }
+      }
+
+      console.log('User session cookies cleared');
     },
 
     // Show message with enhanced styling
@@ -1541,14 +1692,17 @@
         nonce: tqc_ajax.nonce
       },
       success: function (response) {
-        if (response.success) {
+        if (response && response.success && response.data && response.data.html) {
           $content.html(response.data.html);
           $button.hide();
 
           // Initialize any interactive elements in the results
           TQCFrontend.initResultsInteractiveElements();
-        } else {
+        } else if (response && response.data && response.data.message) {
           $content.html('<div class="tqc-error">' + response.data.message + '</div>');
+          $button.prop('disabled', false).text('Show Results');
+        } else {
+          $content.html('<div class="tqc-error">An error occurred while loading results.</div>');
           $button.prop('disabled', false).text('Show Results');
         }
       },

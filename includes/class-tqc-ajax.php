@@ -94,7 +94,14 @@ class TQC_AJAX
         if ($existing_user) {
             // Check if user has already taken this specific quiz
             if ($database->has_user_taken_quiz($existing_user->id, $data['quiz_id'])) {
-                wp_send_json_error(__('You have already participated in this quiz.', 'timed-quiz-contest'));
+                // Check if retake is allowed
+                if (!TQC_Settings::get_setting('allow_retake', false)) {
+                    wp_send_json_error(__('You have already participated in this quiz.', 'timed-quiz-contest'));
+                }
+                // Check if user has reached max attempts
+                if (!TQC_Settings::can_retake_quiz($existing_user->id, $data['quiz_id'])) {
+                    wp_send_json_error(__('You have reached the maximum number of attempts for this quiz.', 'timed-quiz-contest'));
+                }
             }
 
             // Check if user is already taking another quiz (has an active session)
@@ -166,7 +173,14 @@ class TQC_AJAX
 
         // Check if user has already taken this quiz
         if ($database->has_user_taken_quiz($user_id, $quiz_id)) {
-            wp_send_json_error(array('message' => 'You have already taken this quiz.'));
+            // Check if retake is allowed
+            if (!TQC_Settings::get_setting('allow_retake', false)) {
+                wp_send_json_error(array('message' => 'You have already taken this quiz.'));
+            }
+            // Check if user has reached max attempts
+            if (!TQC_Settings::can_retake_quiz($user_id, $quiz_id)) {
+                wp_send_json_error(array('message' => 'You have reached the maximum number of attempts for this quiz.'));
+            }
         }
 
         // Get questions
@@ -487,37 +501,49 @@ class TQC_AJAX
         $time_taken = isset($_POST['time_taken']) ? intval($_POST['time_taken']) : 0;
 
         $database = new TQC_Database();
-
+ 
         // Get quiz settings
         $quiz = $database->get_quiz_settings($quiz_id);
         if (!$quiz || !$quiz->auto_submit_on_timeout) {
             wp_send_json_error(__('Auto-submit is not enabled for this quiz.', 'timed-quiz-contest'));
         }
-
+ 
+        // Check if user has already taken this quiz
+        if ($database->has_user_taken_quiz($user_id, $quiz_id)) {
+            // Check if retake is allowed
+            if (!TQC_Settings::get_setting('allow_retake', false)) {
+                wp_send_json_error(array('message' => 'You have already taken this quiz.'));
+            }
+            // Check if user has reached max attempts
+            if (!TQC_Settings::can_retake_quiz($user_id, $quiz_id)) {
+                wp_send_json_error(array('message' => 'You have reached the maximum number of attempts for this quiz.'));
+            }
+        }
+ 
         // Calculate score
         $questions = $database->get_quiz_questions($quiz_id);
         $score = 0;
         $correct_answers = 0;
         $total_questions = count($questions);
         $answers_data = array();
-
+ 
         foreach ($questions as $question) {
             $user_answer = isset($answers[$question->id]) ? intval($answers[$question->id]) : 0;
             $is_correct = ($user_answer === intval($question->correct_answer));
-
+ 
             $answers_data[$question->id] = array(
                 'user_answer' => $user_answer,
                 'correct_answer' => intval($question->correct_answer),
                 'is_correct' => $is_correct,
                 'weight' => intval($question->weight)
             );
-
+ 
             if ($is_correct) {
                 $score += intval($question->weight);
                 $correct_answers++;
             }
         }
-
+ 
         // Save result
         $result_data = array(
             'user_id' => $user_id,
@@ -528,19 +554,25 @@ class TQC_AJAX
             'time_taken' => $time_taken,
             'answers_data' => $answers_data
         );
-
+ 
         $result_id = $database->save_result($result_data);
-
+ 
         if ($result_id) {
-            wp_send_json_success(array(
-                'score' => $score,
-                'total_questions' => $total_questions,
-                'correct_answers' => $correct_answers,
-                'time_taken' => $time_taken,
-                'message' => __('Quiz auto-submitted due to timeout.', 'timed-quiz-contest')
-            ));
+          // Get updated results and check for winners
+          $results = $database->get_quiz_results($quiz_id);
+          $winners = $database->get_quiz_winners($quiz_id);
+          
+          wp_send_json_success(array(
+            'result_id' => $result_id,
+            'score' => $score,
+            'total_questions' => $total_questions,
+            'correct_answers' => $correct_answers,
+            'time_taken' => $time_taken,
+            'winners' => $winners,
+            'message' => __('Quiz auto-submitted due to timeout.', 'timed-quiz-contest')
+          ));
         } else {
-            wp_send_json_error(__('Error auto-submitting quiz.', 'timed-quiz-contest'));
+          wp_send_json_error(__('Error auto-submitting quiz.', 'timed-quiz-contest'));
         }
     }
 
