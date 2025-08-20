@@ -820,12 +820,415 @@
 
       // Additional feature event bindings can be added here
       console.log('General events bound successfully');
+
+      // Bind tie-break button
+      $(document).on('click', '.tqc-tie-break-button', function () {
+        const quizId = $(this).data('quiz-id');
+        const score = $(this).data('score');
+        TQCFrontend.handleTieBreak(quizId, score);
+      });
     },
 
     // Initialize timer functionality
     initializeTimer: function () {
-      // Timer initialization logic
-      console.log('Timer initialized');
+      console.log('=== INITIALIZING TIMER ===');
+
+      // Get countdown element and time limit
+      const countdownElement = $('#tqc-countdown');
+      if (countdownElement.length === 0) {
+        console.log('Countdown element not found');
+        return;
+      }
+
+      // Get time limit from data attribute (in seconds)
+      const timeLimit = parseInt(countdownElement.data('time-limit')) || 0;
+      if (timeLimit <= 0) {
+        console.log('Invalid time limit');
+        return;
+      }
+
+      // Set initial time remaining
+      this.state.timeRemaining = timeLimit;
+      console.log('Time limit:', timeLimit, 'seconds');
+
+      // Update display immediately
+      this.updateTimerDisplay();
+
+      // Start timer interval
+      this.state.quizTimer = setInterval(() => {
+        this.state.timeRemaining--;
+        this.updateTimerDisplay();
+
+        // Check if time is up
+        if (this.state.timeRemaining <= 0) {
+          this.handleTimeUp();
+        }
+      }, 1000);
+
+      console.log('Timer started');
+    },
+
+    // Update timer display
+    updateTimerDisplay: function () {
+      const countdownElement = $('#tqc-countdown');
+      if (countdownElement.length === 0) return;
+
+      // Calculate minutes and seconds
+      const minutes = Math.floor(this.state.timeRemaining / 60);
+      const seconds = this.state.timeRemaining % 60;
+
+      // Format as MM:SS
+      const formattedTime = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+      countdownElement.text(formattedTime);
+
+      // Add warning class when time is running low (less than 1 minute)
+      if (this.state.timeRemaining < 60) {
+        countdownElement.addClass('tqc-timer-warning');
+      } else {
+        countdownElement.removeClass('tqc-timer-warning');
+      }
+
+      // Add critical class when time is very low (less than 10 seconds)
+      if (this.state.timeRemaining < 10) {
+        countdownElement.addClass('tqc-timer-critical');
+      } else {
+        countdownElement.removeClass('tqc-timer-critical');
+      }
+    },
+
+    // Handle time up event
+    handleTimeUp: function () {
+      console.log('=== TIME IS UP ===');
+
+      // Clear timer interval
+      if (this.state.quizTimer) {
+        clearInterval(this.state.quizTimer);
+        this.state.quizTimer = null;
+      }
+
+      // Show time up message
+      this.showMessage('warning', tqc_ajax.strings.time_up || 'Time is up!');
+
+      // Auto-submit quiz if enabled
+      if (this.state.autoSubmitEnabled) {
+        this.autoSubmitQuiz();
+      } else {
+        // If auto-submit is not enabled, we still need to submit
+        // but we'll do it manually by showing the submit button
+        const submitBtn = $('#tqc-submit-quiz');
+        if (submitBtn.length > 0) {
+          submitBtn.show();
+        }
+      }
+    },
+
+    // Auto-submit quiz
+    autoSubmitQuiz: function () {
+      console.log('=== AUTO-SUBMITTING QUIZ ===');
+
+      // Get quiz form
+      const form = $('#tqc-quiz-form');
+      if (form.length === 0) {
+        console.error('Quiz form not found for auto-submit');
+        return;
+      }
+
+      // Prepare data for auto-submit
+      const quizId = form.find('input[name="quiz_id"]').val();
+      const userId = form.find('input[name="user_id"]').val();
+      const timeTaken = this.state.quizSettings.timeLimit * 60 - this.state.timeRemaining;
+
+      // Get answers data
+      let answers = {};
+      if (this.state.singleQuestionMode) {
+        answers = this.state.answers;
+      } else {
+        // For traditional mode, collect answers from form inputs
+        form.find('input[type="radio"]:checked').each(function () {
+          const name = $(this).attr('name');
+          const questionId = name.replace('question_', '');
+          answers[questionId] = $(this).val();
+        });
+      }
+
+      // Submit via AJAX
+      $.ajax({
+        url: tqc_ajax.ajax_url,
+        type: 'POST',
+        data: {
+          action: 'tqc_auto_submit_quiz',
+          quiz_id: quizId,
+          user_id: userId,
+          answers: JSON.stringify(answers),
+          time_taken: timeTaken,
+          nonce: tqc_ajax.nonce
+        },
+        success: function (response) {
+          if (response.success) {
+            // Show success message
+            TQCFrontend.showMessage('success', response.data.message || 'Quiz auto-submitted successfully.');
+          } else {
+            // Show error message
+            TQCFrontend.showMessage('error', response.data.message || 'Error auto-submitting quiz.');
+          }
+        },
+        error: function (xhr, status, error) {
+          console.error('Auto-submit error:', error);
+          TQCFrontend.showMessage('error', 'Network error during auto-submit.');
+        }
+      });
+    },
+
+    // Initialize results page functionality
+    initializeResultsPage: function () {
+      console.log('=== INITIALIZING RESULTS PAGE ===');
+
+      // Bind spin wheel button for results page
+      $('#tqc-spin-wheel-results').on('click', function () {
+        const quizId = $(this).data('quiz-id');
+        TQCFrontend.spinWheelForResults(quizId);
+      });
+    },
+
+    // Spin wheel for results page
+    spinWheelForResults: function (quizId) {
+      console.log('=== SPINNING WHEEL FOR RESULTS ===');
+
+      // Show loading state
+      const spinButton = $('#tqc-spin-wheel-results');
+      const originalText = spinButton.text();
+      spinButton.prop('disabled', true).text('Spinning...');
+
+      // Get tied users via AJAX
+      $.ajax({
+        url: tqc_ajax.ajax_url,
+        type: 'POST',
+        data: {
+          action: 'tqc_get_quiz_winners',
+          quiz_id: quizId,
+          nonce: tqc_ajax.nonce
+        },
+        success: function (response) {
+          if (response.success && response.data.length > 1) {
+            // Show wheel container
+            $('#tqc-wheel-container-results').show();
+
+            // Hide spin button
+            spinButton.hide();
+
+            // Start spinning animation
+            TQCFrontend.startWheelSpinAnimation(response.data);
+          } else {
+            TQCFrontend.showMessage('error', 'No tied users found for wheel spin.');
+            spinButton.prop('disabled', false).text(originalText);
+          }
+        },
+        error: function (xhr, status, error) {
+          console.error('Wheel spin error:', error);
+          TQCFrontend.showMessage('error', 'Network error during wheel spin.');
+          spinButton.prop('disabled', false).text(originalText);
+        }
+      });
+    },
+
+    // Start wheel spin animation
+    startWheelSpinAnimation: function (winners) {
+      console.log('=== STARTING WHEEL SPIN ANIMATION ===');
+
+      // Get wheel element
+      const wheel = $('#tqc-wheel-results');
+      if (wheel.length === 0) {
+        console.error('Wheel element not found');
+        return;
+      }
+
+      // Add spinning class for animation
+      wheel.addClass('spinning');
+
+      // Randomly select a winner after a delay
+      setTimeout(() => {
+        // Stop spinning animation
+        wheel.removeClass('spinning');
+
+        // Select a random winner
+        const randomIndex = Math.floor(Math.random() * winners.length);
+        const selectedWinner = winners[randomIndex];
+
+        // Show winner result
+        $('#tqc-winner-details-results').html(`
+          <div class="tqc-winner-selected">
+            <h4>${selectedWinner.full_name}</h4>
+            <p><strong>Email:</strong> ${selectedWinner.email}</p>
+            <p><strong>College/Company:</strong> ${selectedWinner.college_company}</p>
+            <p><strong>City:</strong> ${selectedWinner.city}</p>
+            <p><strong>Score:</strong> ${selectedWinner.score} points</p>
+          </div>
+        `);
+        $('#tqc-winner-result-results').show();
+
+        // Save wheel spin result
+        TQCFrontend.saveWheelSpinResult(selectedWinner.id, winners);
+      }, 3000); // Spin for 3 seconds
+    },
+
+    // Save wheel spin result
+    saveWheelSpinResult: function (selectedWinnerId, allWinners) {
+      console.log('=== SAVING WHEEL SPIN RESULT ===');
+
+      // Get quiz ID from spin button
+      const quizId = $('#tqc-spin-wheel-results').data('quiz-id');
+
+      // Save via AJAX
+      $.ajax({
+        url: tqc_ajax.ajax_url,
+        type: 'POST',
+        data: {
+          action: 'tqc_save_wheel_spin',
+          quiz_id: quizId,
+          tied_users: JSON.stringify(allWinners),
+          selected_winner_id: selectedWinnerId,
+          nonce: tqc_ajax.nonce
+        },
+        success: function (response) {
+          if (response.success) {
+            console.log('Wheel spin result saved successfully');
+          } else {
+            console.error('Error saving wheel spin result:', response.data);
+          }
+        },
+        error: function (xhr, status, error) {
+          console.error('Save wheel spin error:', error);
+        }
+      });
+    },
+
+    // Handle tie-break scenario
+    handleTieBreak: function (quizId, score) {
+      console.log('=== HANDLING TIE BREAK ===');
+      console.log('Quiz ID:', quizId, 'Score:', score);
+
+      // Show loading state
+      const tieBreakButton = $('.tqc-tie-break-button');
+      const originalText = tieBreakButton.text();
+      tieBreakButton.prop('disabled', true).text('Processing...');
+
+      // Get tied users via AJAX
+      $.ajax({
+        url: tqc_ajax.ajax_url,
+        type: 'POST',
+        data: {
+          action: 'tqc_get_tied_users',
+          quiz_id: quizId,
+          score: score,
+          nonce: tqc_ajax.nonce
+        },
+        success: function (response) {
+          if (response.success && response.data.length > 1) {
+            // Show countdown for tie-break
+            TQCFrontend.showTieBreakCountdown(response.data, quizId);
+          } else {
+            TQCFrontend.showMessage('error', 'No tied users found for tie-break.');
+            tieBreakButton.prop('disabled', false).text(originalText);
+          }
+        },
+        error: function (xhr, status, error) {
+          console.error('Tie-break error:', error);
+          TQCFrontend.showMessage('error', 'Network error during tie-break.');
+          tieBreakButton.prop('disabled', false).text(originalText);
+        }
+      });
+    },
+
+    // Show tie-break countdown
+    showTieBreakCountdown: function (tiedUsers, quizId) {
+      console.log('=== SHOWING TIE BREAK COUNTDOWN ===');
+
+      // Create countdown HTML
+      const countdownHtml = `
+        <div class="tqc-tie-break-countdown">
+          <h3>⏳ Tie-Break Countdown</h3>
+          <p>Resolving tie between ${tiedUsers.length} participants...</p>
+          <div class="tqc-countdown-display">
+            <span class="tqc-countdown-number">5</span>
+          </div>
+        </div>
+      `;
+
+      // Show countdown
+      $('.tqc-results-section').before(countdownHtml);
+
+      // Start countdown
+      let count = 5;
+      const countdownElement = $('.tqc-countdown-number');
+      const countdownInterval = setInterval(() => {
+        count--;
+        countdownElement.text(count);
+
+        if (count <= 0) {
+          clearInterval(countdownInterval);
+          // Show tie-break result
+          TQCFrontend.showTieBreakResult(tiedUsers, quizId);
+        }
+      }, 1000);
+    },
+
+    // Show tie-break result
+    showTieBreakResult: function (tiedUsers, quizId) {
+      console.log('=== SHOWING TIE BREAK RESULT ===');
+
+      // Remove countdown
+      $('.tqc-tie-break-countdown').remove();
+
+      // Select a random winner
+      const randomIndex = Math.floor(Math.random() * tiedUsers.length);
+      const selectedWinner = tiedUsers[randomIndex];
+
+      // Show winner result
+      const winnerHtml = `
+        <div class="tqc-tie-break-result">
+          <h3>🎉 Tie-Break Winner Selected!</h3>
+          <div class="tqc-winner-selected">
+            <h4>${selectedWinner.full_name}</h4>
+            <p><strong>Email:</strong> ${selectedWinner.email}</p>
+            <p><strong>College/Company:</strong> ${selectedWinner.college_company}</p>
+            <p><strong>City:</strong> ${selectedWinner.city}</p>
+            <p><strong>Score:</strong> ${selectedWinner.score} points</p>
+          </div>
+        </div>
+      `;
+
+      $('.tqc-results-section').before(winnerHtml);
+
+      // Save tie-break result
+      TQCFrontend.saveTieBreakResult(quizId, tiedUsers, selectedWinner.id);
+    },
+
+    // Save tie-break result
+    saveTieBreakResult: function (quizId, tiedUsers, selectedWinnerId) {
+      console.log('=== SAVING TIE BREAK RESULT ===');
+
+      // Save via AJAX
+      $.ajax({
+        url: tqc_ajax.ajax_url,
+        type: 'POST',
+        data: {
+          action: 'tqc_save_wheel_spin',
+          quiz_id: quizId,
+          tied_users: JSON.stringify(tiedUsers),
+          selected_winner_id: selectedWinnerId,
+          nonce: tqc_ajax.nonce
+        },
+        success: function (response) {
+          if (response.success) {
+            console.log('Tie-break result saved successfully');
+          } else {
+            console.error('Error saving tie-break result:', response.data);
+          }
+        },
+        error: function (xhr, status, error) {
+          console.error('Save tie-break error:', error);
+        }
+      });
     },
 
     // Initialize accessibility features
@@ -861,7 +1264,33 @@
     // Handle registration form submission
     handleRegistration: function (form) {
       console.log('Registration form submitted');
-      // Registration logic here
+
+      // Show loading state
+      const submitButton = form.find('button[type="submit"]');
+      const originalText = submitButton.text();
+      submitButton.prop('disabled', true).text('Registering...');
+
+      // Submit via AJAX
+      $.ajax({
+        url: tqc_ajax.ajax_url,
+        type: 'POST',
+        data: form.serialize() + '&action=tqc_register_user',
+        success: function (response) {
+          if (response.success) {
+            // Reload the page to show the quiz interface
+            location.reload();
+          } else {
+            // Show error message
+            TQCFrontend.showMessage('error', response.data.message || 'Registration failed. Please try again.');
+            submitButton.prop('disabled', false).text(originalText);
+          }
+        },
+        error: function (xhr, status, error) {
+          console.error('Registration error:', error);
+          TQCFrontend.showMessage('error', 'Network error. Please try again.');
+          submitButton.prop('disabled', false).text(originalText);
+        }
+      });
     },
 
     // Show result with enhanced error handling
@@ -906,6 +1335,11 @@
 
     try {
       TQCFrontend.init();
+
+      // Initialize results page functionality if needed
+      if ($('#tqc-spin-wheel-results').length > 0) {
+        TQCFrontend.initializeResultsPage();
+      }
     } catch (error) {
       console.error('Initialization error:', error);
     }
@@ -941,4 +1375,59 @@
   });
 
   console.log('=== TQC FRONTEND SCRIPT LOADED ===');
+
+  // Handle quiz results announcement
+  $(document).on('click', '.tqc-load-results-button', function () {
+    const quizId = $(this).data('quiz-id');
+    const $content = $('#tqc-results-announcement-content-' + quizId);
+    const $button = $(this);
+
+    // Show loading state
+    $button.prop('disabled', true).text('Loading...');
+
+    // Make AJAX request to get results
+    $.ajax({
+      url: tqc_ajax.ajax_url,
+      type: 'POST',
+      data: {
+        action: 'tqc_get_quiz_results_announcement',
+        quiz_id: quizId,
+        nonce: tqc_ajax.nonce
+      },
+      success: function (response) {
+        if (response.success) {
+          $content.html(response.data.html);
+          $button.hide();
+
+          // Initialize any interactive elements in the results
+          TQCFrontend.initResultsInteractiveElements();
+        } else {
+          $content.html('<div class="tqc-error">' + response.data.message + '</div>');
+          $button.prop('disabled', false).text('Show Results');
+        }
+      },
+      error: function () {
+        $content.html('<div class="tqc-error">An error occurred while loading results.</div>');
+        $button.prop('disabled', false).text('Show Results');
+      }
+    });
+  });
+
+  // Initialize interactive elements in results
+  TQCFrontend.initResultsInteractiveElements = function () {
+    // Bind events for spin wheel buttons
+    $('.tqc-spin-wheel-announcement').off('click').on('click', function () {
+      const quizId = $(this).data('quiz-id');
+      TQCFrontend.spinWheel(quizId);
+    });
+  };
+
+  // Spin wheel functionality
+  TQCFrontend.spinWheel = function (quizId) {
+    // Implementation for spinning the wheel
+    console.log('Spinning wheel for quiz ID:', quizId);
+    // This would typically involve animating a wheel and selecting a winner
+  };
+
+
 })(jQuery);

@@ -41,6 +41,10 @@ class TQC_AJAX
 
         add_action('wp_ajax_tqc_auto_submit_quiz', array($this, 'auto_submit_quiz'));
         add_action('wp_ajax_nopriv_tqc_auto_submit_quiz', array($this, 'auto_submit_quiz'));
+
+        // Results announcement AJAX action
+        add_action('wp_ajax_tqc_get_quiz_results_announcement', array($this, 'get_quiz_results_announcement'));
+        add_action('wp_ajax_nopriv_tqc_get_quiz_results_announcement', array($this, 'get_quiz_results_announcement'));
     }
 
     /**
@@ -57,8 +61,6 @@ class TQC_AJAX
         // phpcs:ignore WordPress.Security.NonceVerification.Missing
         check_ajax_referer('tqc_registration', $nonce_field);
 
-
-
         // Check rate limiting
         $client_ip = TQC_Settings::get_client_ip();
         if (!TQC_Settings::check_rate_limit($client_ip)) {
@@ -72,7 +74,7 @@ class TQC_AJAX
             wp_send_json_error(__('All fields are required.', 'timed-quiz-contest'));
         }
 
-        // Sanitize and validate data
+        // integrateitize and validate data
         $data = TQC_Settings::sanitize_user_input($_POST);
 
         // Validate email format
@@ -95,9 +97,21 @@ class TQC_AJAX
                 wp_send_json_error(__('You have already participated in this quiz.', 'timed-quiz-contest'));
             }
 
+            // Check if user is already taking another quiz (has an active session)
+            $active_quiz_id = $this->get_user_active_quiz($data['email']);
+            if ($active_quiz_id && $active_quiz_id != $data['quiz_id']) {
+                wp_send_json_error(__('You are already participating in another quiz. Please complete that quiz first.', 'timed-quiz-contest'));
+            }
+
             // User exists but hasn't taken this quiz, allow them to proceed
             $user_id = $existing_user->id;
         } else {
+            // Check if user is already taking another quiz (has an active session)
+            $active_quiz_id = $this->get_user_active_quiz($data['email']);
+            if ($active_quiz_id) {
+                wp_send_json_error(__('You are already participating in another quiz. Please complete that quiz first.', 'timed-quiz-contest'));
+            }
+
             // Register new user
             $user_id = $database->register_user($data);
         }
@@ -540,7 +554,7 @@ class TQC_AJAX
         }
 
         // Sort results by score (descending)
-        usort($results, function($a, $b) {
+        usort($results, function ($a, $b) {
             return $b->score - $a->score;
         });
 
@@ -552,5 +566,169 @@ class TQC_AJAX
         }
 
         return 0; // User not found
+    }
+
+    /**
+     * Get user's active quiz ID from cookies
+     *
+     * @param string $email User email
+     * @return int|null Active quiz ID or null if none found
+     */
+    private function get_user_active_quiz($email)
+    {
+        // Check all quiz cookies to find an active session
+        foreach ($_COOKIE as $key => $value) {
+            if (strpos($key, 'tqc_user_email_') === 0 && $value === $email) {
+                $quiz_id = intval(str_replace('tqc_user_email_', '', $key));
+                if ($quiz_id > 0) {
+                    // Check if user has completed this quiz
+                    $database = new TQC_Database();
+                    // Get user ID by email
+                    $user = $database->get_user_by_email($email);
+                    if ($user && !$database->has_user_taken_quiz($user->id, $quiz_id)) {
+                        return $quiz_id;
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Get quiz results for announcement
+     */
+    public function get_quiz_results_announcement()
+    {
+        // Verify nonce
+        check_ajax_referer('tqc_nonce', 'nonce');
+
+        // Validate required fields
+        if (!isset($_POST['quiz_id'])) {
+            wp_send_json_error(array('message' => 'Quiz ID is required.'));
+        }
+
+        $quiz_id = intval($_POST['quiz_id']);
+        $database = new TQC_Database();
+
+        // Get quiz
+        $quiz = $database->get_quiz_by_id($quiz_id);
+        if (!$quiz) {
+            wp_send_json_error(array('message' => 'Quiz not found.'));
+        }
+
+        // Check if quiz is completed
+        $is_quiz_completed = $database->is_quiz_completed($quiz_id);
+        if (!$is_quiz_completed) {
+            wp_send_json_error(array('message' => 'Quiz is not yet completed.'));
+        }
+
+        // Get quiz results
+        $results = $database->get_quiz_results($quiz_id);
+        if (empty($results)) {
+            wp_send_json_error(array('message' => 'No results found for this quiz.'));
+        }
+
+        // Get winners
+        $winners = $database->get_quiz_winners($quiz_id);
+
+        // Generate HTML for results
+        ob_start();
+?>
+        <div class="tqc-results-content">
+            <?php if (!empty($winners)): ?>
+                <div class="tqc-winners-section">
+                    <h3><?php _e('🏆 Quiz Winners', 'timed-quiz-contest'); ?></h3>
+                    <?php if (count($winners) > 1): ?>
+                        <p><?php printf(__('There are %d participants with the same top score of %d points!', 'timed-quiz-contest'), count($winners), $winners[0]->score); ?></p>
+                        <p><?php _e('Click the button below to spin the wheel and select the winner:', 'timed-quiz-contest'); ?></p>
+
+                        <button id="tqc-spin-wheel-announcement-<?php echo esc_attr($quiz_id); ?>" class="tqc-btn tqc-btn-primary" data-quiz-id="<?php echo esc_attr($quiz_id); ?>">
+                            <?php _e('🎯 Spin the Wheel', 'timed-quiz-contest'); ?>
+                        </button>
+
+                        <button class="tqc-tie-break-button tqc-btn tqc-btn-secondary" data-quiz-id="<?php echo esc_attr($quiz_id); ?>" data-score="<?php echo esc_attr($winners[0]->score); ?>">
+                            <?php _e('_resolve Tie with Countdown', 'timed-quiz-contest'); ?>
+                        </button>
+
+                        <div id="tqc-wheel-container-announcement-<?php echo esc_attr($quiz_id); ?>" class="tqc-wheel-container" style="display: none;">
+                            <div id="tqc-wheel-announcement-<?php echo esc_attr($quiz_id); ?>" class="tqc-wheel">
+                                <?php foreach ($winners as $winner): ?>
+                                    <div class="tqc-wheel-segment" data-winner="<?php echo esc_attr($winner->id); ?>">
+                                        <?php echo esc_html($winner->full_name); ?>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                            <div id="tqc-wheel-pointer-announcement-<?php echo esc_attr($quiz_id); ?>"></div>
+                        </div>
+
+                        <div id="tqc-winner-result-announcement-<?php echo esc_attr($quiz_id); ?>" class="tqc-winner-result" style="display: none;">
+                            <h3><?php _e('🎉 Winner Selected!', 'timed-quiz-contest'); ?></h3>
+                            <div id="tqc-winner-details-announcement-<?php echo esc_attr($quiz_id); ?>"></div>
+                        </div>
+                    <?php else: ?>
+                        <div class="tqc-single-winner">
+                            <div class="tqc-winner-reveal">
+                                <div class="tqc-winner-crown">👑</div>
+                                <h3 class="tqc-winner-name"><?php echo esc_html($winners[0]->full_name); ?></h3>
+                                <div class="tqc-winner-celebration">
+                                    <span>🎉</span>
+                                    <span>🏆</span>
+                                    <span>🎊</span>
+                                </div>
+                                <div class="tqc-winner-details">
+                                    <p><strong><?php _e('Email:', 'timed-quiz-contest'); ?></strong> <?php echo esc_html($winners[0]->email); ?></p>
+                                    <p><strong><?php _e('College/Company:', 'timed-quiz-contest'); ?></strong> <?php echo esc_html($winners[0]->college_company); ?></p>
+                                    <p><strong><?php _e('City:', 'timed-quiz-contest'); ?></strong> <?php echo esc_html($winners[0]->city); ?></p>
+                                    <p><strong><?php _e('Score:', 'timed-quiz-contest'); ?></strong> <?php echo esc_html($winners[0]->score); ?> <?php _e('points', 'timed-quiz-contest'); ?></p>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+
+            <div class="tqc-results-section">
+                <h3><?php _e('📊 All Results', 'timed-quiz-contest'); ?></h3>
+                <div class="tqc-results-table-container">
+                    <table class="tqc-results-table">
+                        <thead>
+                            <tr>
+                                <th><?php _e('Rank', 'timed-quiz-contest'); ?></th>
+                                <th><?php _e('Name', 'timed-quiz-contest'); ?></th>
+                                <th><?php _e('Email', 'timed-quiz-contest'); ?></th>
+                                <th><?php _e('Score', 'timed-quiz-contest'); ?></th>
+                                <th><?php _e('Correct Answers', 'timed-quiz-contest'); ?></th>
+                                <th><?php _e('Time Taken', 'timed-quiz-contest'); ?></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php
+                            $rank = 1;
+                            foreach ($results as $result):
+                                $user = $database->get_user_by_id($result->user_id);
+                                if (!$user) continue;
+                            ?>
+                                <tr>
+                                    <td><?php echo esc_html($rank); ?></td>
+                                    <td><?php echo esc_html($user->full_name); ?></td>
+                                    <td><?php echo esc_html($user->email); ?></td>
+                                    <td><?php echo esc_html($result->score); ?></td>
+                                    <td><?php echo esc_html($result->correct_answers); ?>/<?php echo esc_html($result->total_questions); ?></td>
+                                    <td><?php echo esc_html(gmdate('i:s', $result->time_taken)); ?></td>
+                                </tr>
+                            <?php
+                                $rank++;
+                            endforeach;
+                            ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+<?php
+        $html = ob_get_clean();
+
+        wp_send_json_success(array('html' => $html));
     }
 }

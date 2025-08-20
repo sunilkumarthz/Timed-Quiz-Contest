@@ -12,6 +12,8 @@ class TQC_Shortcode
     public function init()
     {
         add_shortcode('timed_quiz', array($this, 'render_quiz'));
+        add_shortcode('quiz_results', array($this, 'render_quiz_results'));
+        add_shortcode('quiz_results_announcement', array($this, 'render_quiz_results_announcement'));
     }
 
     /**
@@ -105,14 +107,14 @@ class TQC_Shortcode
                                     <div class="tqc-prize-category">
                                         <div class="tqc-prize-header">
                                             <h5><?php echo esc_html($prize['title']); ?></h5>
-                                            
+
                                             <!-- Prize Image -->
                                             <?php if (!empty($prize['prize_image_url'])): ?>
                                                 <div class="tqc-prize-image">
                                                     <img src="<?php echo esc_url($prize['prize_image_url']); ?>" alt="<?php echo esc_attr($prize['prize']); ?>" class="tqc-prize-image-display">
                                                 </div>
                                             <?php endif; ?>
-                                            
+
                                             <!-- Multiple Sponsors -->
                                             <?php if (!empty($prize['sponsor_ids']) && is_array($prize['sponsor_ids'])): ?>
                                                 <div class="tqc-prize-sponsors">
@@ -437,7 +439,7 @@ class TQC_Shortcode
                 <?php endif; ?>
             </div>
         </div>
-<?php
+    <?php
     }
 
     /**
@@ -454,5 +456,227 @@ class TQC_Shortcode
             $user_id,
             $quiz_id
         ));
+    }
+
+    /**
+     * Render quiz results shortcode
+     */
+    public function render_quiz_results($atts)
+    {
+        $atts = shortcode_atts(array(
+            'id' => 0
+        ), $atts, 'quiz_results');
+
+        $database = new TQC_Database();
+
+        // Get quiz by ID if provided, otherwise get active quiz
+        if (!empty($atts['id']) && intval($atts['id']) > 0) {
+            $quiz = $database->get_quiz_by_id(intval($atts['id']));
+            if (!$quiz) {
+                return '<div class="tqc-error">' . __('Quiz not found.', 'timed-quiz-contest') . '</div>';
+            }
+        } else {
+            $quiz = $database->get_active_quiz();
+            if (!$quiz) {
+                return '<div class="tqc-error">' . __('No active quiz found.', 'timed-quiz-contest') . '</div>';
+            }
+        }
+
+        // Check if quiz is completed
+        $is_quiz_completed = $database->is_quiz_completed($quiz->id);
+        if (!$is_quiz_completed) {
+            return '<div class="tqc-info">' . __('Quiz is not yet completed. Please wait for results.', 'timed-quiz-contest') . '</div>';
+        }
+
+        // Get quiz results
+        $results = $database->get_quiz_results($quiz->id);
+        if (empty($results)) {
+            return '<div class="tqc-info">' . __('No results found for this quiz.', 'timed-quiz-contest') . '</div>';
+        }
+
+        // Get winners
+        $winners = $database->get_quiz_winners($quiz->id);
+
+        ob_start();
+    ?>
+        <div class="tqc-container">
+            <div class="tqc-results-header">
+                <h2><?php echo esc_html($quiz->title); ?> - <?php _e('Results', 'timed-quiz-contest'); ?></h2>
+                <?php if ($quiz->description): ?>
+                    <p><?php echo esc_html($quiz->description); ?></p>
+                <?php endif; ?>
+            </div>
+
+            <?php if (!empty($winners)): ?>
+                <div class="tqc-winners-section">
+                    <h3><?php _e('🏆 Quiz Winners', 'timed-quiz-contest'); ?></h3>
+                    <?php if (count($winners) > 1): ?>
+                        <p><?php printf(__('There are %d participants with the same top score of %d points!', 'timed-quiz-contest'), count($winners), $winners[0]->score); ?></p>
+                        <p><?php _e('Click the button below to spin the wheel and select the winner:', 'timed-quiz-contest'); ?></p>
+
+                        <button id="tqc-spin-wheel-results" class="tqc-btn tqc-btn-primary" data-quiz-id="<?php echo esc_attr($quiz->id); ?>">
+                            <?php _e('🎯 Spin the Wheel', 'timed-quiz-contest'); ?>
+                        </button>
+
+                        <button class="tqc-tie-break-button tqc-btn tqc-btn-secondary" data-quiz-id="<?php echo esc_attr($quiz->id); ?>" data-score="<?php echo esc_attr($winners[0]->score); ?>">
+                            <?php _e('_resolve Tie with Countdown', 'timed-quiz-contest'); ?>
+                        </button>
+
+                        <div id="tqc-wheel-container-results" class="tqc-wheel-container" style="display: none;">
+                            <div id="tqc-wheel-results" class="tqc-wheel">
+                                <?php foreach ($winners as $winner): ?>
+                                    <div class="tqc-wheel-segment" data-winner="<?php echo esc_attr($winner->id); ?>">
+                                        <?php echo esc_html($winner->full_name); ?>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                            <div id="tqc-wheel-pointer-results"></div>
+                        </div>
+
+                        <div id="tqc-winner-result-results" class="tqc-winner-result" style="display: none;">
+                            <h3><?php _e('🎉 Winner Selected!', 'timed-quiz-contest'); ?></h3>
+                            <div id="tqc-winner-details-results"></div>
+                        </div>
+                    <?php else: ?>
+                        <div class="tqc-single-winner">
+                            <div class="tqc-winner-reveal">
+                                <div class="tqc-winner-crown">👑</div>
+                                <h3 class="tqc-winner-name"><?php echo esc_html($winners[0]->full_name); ?></h3>
+                                <div class="tqc-winner-celebration">
+                                    <span>🎉</span>
+                                    <span>🏆</span>
+                                    <span>🎊</span>
+                                </div>
+                                <div class="tqc-winner-details">
+                                    <p><strong><?php _e('Email:', 'timed-quiz-contest'); ?></strong> <?php echo esc_html($winners[0]->email); ?></p>
+                                    <p><strong><?php _e('College/Company:', 'timed-quiz-contest'); ?></strong> <?php echo esc_html($winners[0]->college_company); ?></p>
+                                    <p><strong><?php _e('City:', 'timed-quiz-contest'); ?></strong> <?php echo esc_html($winners[0]->city); ?></p>
+                                    <p><strong><?php _e('Score:', 'timed-quiz-contest'); ?></strong> <?php echo esc_html($winners[0]->score); ?> <?php _e('points', 'timed-quiz-contest'); ?></p>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+
+            <div class="tqc-results-section">
+                <h3><?php _e('📊 All Results', 'timed-quiz-contest'); ?></h3>
+                <div class="tqc-results-table-container">
+                    <table class="tqc-results-table">
+                        <thead>
+                            <tr>
+                                <th><?php _e('Rank', 'timed-quiz-contest'); ?></th>
+                                <th><?php _e('Name', 'timed-quiz-contest'); ?></th>
+                                <th><?php _e('Email', 'timed-quiz-contest'); ?></th>
+                                <th><?php _e('Score', 'timed-quiz-contest'); ?></th>
+                                <th><?php _e('Correct Answers', 'timed-quiz-contest'); ?></th>
+                                <th><?php _e('Time Taken', 'timed-quiz-contest'); ?></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php
+                            $rank = 1;
+                            foreach ($results as $result):
+                                $user = $database->get_user_by_id($result->user_id);
+                                if (!$user) continue;
+                            ?>
+                                <tr>
+                                    <td><?php echo esc_html($rank); ?></td>
+                                    <td><?php echo esc_html($user->full_name); ?></td>
+                                    <td><?php echo esc_html($user->email); ?></td>
+                                    <td><?php echo esc_html($result->score); ?></td>
+                                    <td><?php echo esc_html($result->correct_answers); ?>/<?php echo esc_html($result->total_questions); ?></td>
+                                    <td><?php echo esc_html(gmdate('i:s', $result->time_taken)); ?></td>
+                                </tr>
+                            <?php
+                                $rank++;
+                            endforeach;
+                            ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <?php
+            // Display sponsors with names and logos
+            if (!empty($quiz->sponsor_data)):
+                $sponsors = json_decode($quiz->sponsor_data, true);
+                if (!empty($sponsors)):
+            ?>
+                    <div class="tqc-sponsor-logos">
+                        <h3><?php _e('Sponsored by:', 'timed-quiz-contest'); ?></h3>
+                        <div class="tqc-sponsor-grid">
+                            <?php foreach ($sponsors as $sponsor): ?>
+                                <?php if (!empty($sponsor['name'])): ?>
+                                    <div class="tqc-sponsor-logo">
+                                        <?php if (!empty($sponsor['logo_url'])): ?>
+                                            <img src="<?php echo esc_url($sponsor['logo_url']); ?>" alt="<?php echo esc_attr($sponsor['name']); ?> Logo" title="<?php echo esc_attr($sponsor['name']); ?>">
+                                        <?php endif; ?>
+                                        <span class="tqc-sponsor-name"><?php echo esc_html($sponsor['name']); ?></span>
+                                    </div>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+            <?php
+                endif;
+            endif;
+            ?>
+        </div>
+    <?php
+        return ob_get_clean();
+    }
+
+    /**
+     * Render quiz results announcement shortcode
+     */
+    public function render_quiz_results_announcement($atts)
+    {
+        $atts = shortcode_atts(array(
+            'id' => 0
+        ), $atts, 'quiz_results_announcement');
+
+        $database = new TQC_Database();
+
+        // Get quiz by ID if provided, otherwise get active quiz
+        if (!empty($atts['id']) && intval($atts['id']) > 0) {
+            $quiz = $database->get_quiz_by_id(intval($atts['id']));
+            if (!$quiz) {
+                return '<div class="tqc-error">' . __('Quiz not found.', 'timed-quiz-contest') . '</div>';
+            }
+        } else {
+            $quiz = $database->get_active_quiz();
+            if (!$quiz) {
+                return '<div class="tqc-error">' . __('No active quiz found.', 'timed-quiz-contest') . '</div>';
+            }
+        }
+
+        // Check if quiz is completed
+        $is_quiz_completed = $database->is_quiz_completed($quiz->id);
+        if (!$is_quiz_completed) {
+            return '<div class="tqc-info">' . __('Quiz is not yet completed. Please wait for results.', 'timed-quiz-contest') . '</div>';
+        }
+
+        ob_start();
+    ?>
+        <div class="tqc-container">
+            <div class="tqc-results-announcement-header">
+                <h2><?php echo esc_html($quiz->title); ?> - <?php _e('Results Announcement', 'timed-quiz-contest'); ?></h2>
+                <?php if ($quiz->description): ?>
+                    <p><?php echo esc_html($quiz->description); ?></p>
+                <?php endif; ?>
+
+                <div class="tqc-results-announcement-content" id="tqc-results-announcement-content-<?php echo esc_attr($quiz->id); ?>">
+                    <div class="tqc-spinner"></div>
+                    <p><?php _e('Loading results...', 'timed-quiz-contest'); ?></p>
+                </div>
+
+                <button class="tqc-btn tqc-btn-primary tqc-load-results-button" data-quiz-id="<?php echo esc_attr($quiz->id); ?>">
+                    <?php _e('Show Results', 'timed-quiz-contest'); ?>
+                </button>
+            </div>
+        </div>
+<?php
+        return ob_get_clean();
     }
 }
