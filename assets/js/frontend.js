@@ -337,6 +337,8 @@
       $(this.config.selectors.quizForm).on('submit.tqcSingle', function (e) {
         e.preventDefault();
         console.log('=== FORM SUBMITTED ===');
+        console.log('Form element:', this);
+        console.log('Form data:', $(this).serialize());
         self.handleSingleQuestionSubmission($(this));
       });
 
@@ -383,11 +385,13 @@
       setTimeout(() => {
         const nextButtons = $('.tqc-btn-next');
         const skipButtons = $('.tqc-btn-skip');
-
+        const submitButtons = $('#tqc-submit-quiz');
+        
         console.log('=== BUTTON STATUS LOG ===');
         console.log('Next buttons found:', nextButtons.length);
         console.log('Skip buttons found:', skipButtons.length);
-
+        console.log('Submit buttons found:', submitButtons.length);
+        
         nextButtons.each(function (index) {
           const $btn = $(this);
           const $slide = $btn.closest('.tqc-question-slide');
@@ -400,7 +404,7 @@
             questionId: $slide.data('question-id'),
           });
         });
-
+        
         skipButtons.each(function (index) {
           const $btn = $(this);
           const $slide = $btn.closest('.tqc-question-slide');
@@ -411,6 +415,16 @@
             classes: $btn.attr('class'),
             question: $slide.data('question'),
             questionId: $slide.data('question-id'),
+          });
+        });
+        
+        submitButtons.each(function (index) {
+          const $btn = $(this);
+          console.log(`Submit button ${index}:`, {
+            text: $btn.text().trim(),
+            disabled: $btn.prop('disabled'),
+            visible: $btn.is(':visible'),
+            classes: $btn.attr('class'),
           });
         });
       }, 100);
