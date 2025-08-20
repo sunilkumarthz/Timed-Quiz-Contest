@@ -182,11 +182,11 @@
 
       // Load all data attributes
       this.state.currentQuizId = quizForm.find('input[name="quiz_id"]').val();
-      this.state.singleQuestionMode = quizForm.data('single-mode') === '1';
-      this.state.autoSubmitEnabled = quizForm.data('auto-submit') === '1';
-      this.state.randomOrderEnabled = quizForm.data('random-order') === '1';
-      this.state.skipEnabled = quizForm.data('enable-skip') === '1';
-      this.state.skipPoints = parseInt(quizForm.data('skip-points')) || 0;
+      this.state.singleQuestionMode = quizForm.attr('data-single-mode') === '1';
+      this.state.autoSubmitEnabled = quizForm.attr('data-auto-submit') === '1';
+      this.state.randomOrderEnabled = quizForm.attr('data-random-order') === '1';
+      this.state.skipEnabled = quizForm.attr('data-enable-skip') === '1';
+      this.state.skipPoints = parseInt(quizForm.attr('data-skip-points')) || 0;
 
       // Store settings object
       this.state.quizSettings = {
@@ -196,7 +196,7 @@
         randomOrder: this.state.randomOrderEnabled,
         skipEnabled: this.state.skipEnabled,
         skipPoints: this.state.skipPoints,
-        timeLimit: parseInt(quizForm.data('time-limit')) || 0,
+        timeLimit: parseInt(quizForm.attr('data-time-limit')) || 0,
       };
 
       console.log('Quiz settings loaded:', this.state.quizSettings);
@@ -362,12 +362,19 @@
     retryEventBinding: function () {
       console.log('=== RETRYING EVENT BINDING ===');
 
-      const nextButtons = $('.tqc-btn-next');
-      const skipButtons = $('.tqc-btn-skip');
-
-      if (nextButtons.length === 0 && skipButtons.length === 0) {
-        console.log('No navigation buttons found, retrying event binding');
-        this.bindSingleQuestionEvents();
+      // In single question mode, we should always have navigation buttons
+      // If we're in single question mode and the event handlers are not working,
+      // we should retry binding them
+      if (this.state.singleQuestionMode) {
+        const nextButtons = $('.tqc-btn-next');
+        const skipButtons = $('.tqc-btn-skip');
+        
+        // Check if we have buttons but they might not be working
+        // This is a simple check - if we have buttons, try rebinding events
+        if (nextButtons.length > 0 || skipButtons.length > 0) {
+          console.log('Single question mode detected with buttons, retrying event binding');
+          this.bindSingleQuestionEvents();
+        }
       }
     },
 
@@ -676,7 +683,7 @@
       });
 
       $('.tqc-btn-confirm').on('click', function () {
-        const qId = $(this).data('question-id');
+        const qId = $(this).attr('data-question-id');
         TQCFrontend.confirmSkipQuestion(qId);
         $('.tqc-skip-confirmation').remove();
       });
@@ -808,6 +815,46 @@
       });
     },
 
+    // Handle traditional quiz submission with AJAX
+    handleTraditionalQuizSubmission: function (form) {
+      console.log('=== HANDLING TRADITIONAL QUIZ SUBMISSION ===');
+
+      const self = this;
+
+      // Show calculating state
+      $('#tqc-calculating').show();
+      form.hide();
+
+      // Submit via AJAX
+      $.ajax({
+        url: tqc_ajax.ajax_url,
+        type: 'POST',
+        data: form.serialize() + '&action=tqc_submit_quiz',
+        success: function (response) {
+          console.log('Submission response:', response);
+          if (response.success) {
+            self.showResult(response.data);
+          } else {
+            self.showMessage(
+              'error',
+              response.data.message || 'Submission failed'
+            );
+            // Show form again if submission failed
+            form.show();
+          }
+        },
+        error: function (xhr, status, error) {
+          console.error('Submission error:', error);
+          self.showMessage('error', 'Network error. Please try again.');
+          // Show form again if submission failed
+          form.show();
+        },
+        complete: function () {
+          $('#tqc-calculating').hide();
+        },
+      });
+    },
+
     // Enhanced event binding for all features
     bindEvents: function () {
       console.log('=== BINDING GENERAL EVENTS ===');
@@ -818,13 +865,21 @@
         TQCFrontend.handleRegistration($(this));
       });
 
+      // Quiz form submission for traditional mode
+      if (!this.state.singleQuestionMode) {
+        $('#tqc-quiz-form').on('submit', function (e) {
+          e.preventDefault();
+          TQCFrontend.handleTraditionalQuizSubmission($(this));
+        });
+      }
+
       // Additional feature event bindings can be added here
       console.log('General events bound successfully');
 
       // Bind tie-break button
       $(document).on('click', '.tqc-tie-break-button', function () {
-        const quizId = $(this).data('quiz-id');
-        const score = $(this).data('score');
+        const quizId = $(this).attr('data-quiz-id');
+        const score = $(this).attr('data-score');
         TQCFrontend.handleTieBreak(quizId, score);
       });
     },
@@ -841,7 +896,7 @@
       }
 
       // Get time limit from data attribute (in seconds)
-      const timeLimit = parseInt(countdownElement.data('time-limit')) || 0;
+      const timeLimit = parseInt(countdownElement.attr('data-time-limit')) || 0;
       if (timeLimit <= 0) {
         console.log('Invalid time limit');
         return;
@@ -985,7 +1040,7 @@
 
       // Bind spin wheel button for results page
       $('#tqc-spin-wheel-results').on('click', function () {
-        const quizId = $(this).data('quiz-id');
+        const quizId = $(this).attr('data-quiz-id');
         TQCFrontend.spinWheelForResults(quizId);
       });
     },
@@ -1296,7 +1351,83 @@
     // Show result with enhanced error handling
     showResult: function (data) {
       console.log('Showing result:', data);
-      $('#tqc-result').show().html(data);
+      
+      // Create HTML for the result
+      let resultHtml = `
+        <div class="tqc-completed">
+          <h2>${tqc_ajax.strings.quiz_completed || 'Quiz Completed!'}</h2>
+          <div class="tqc-score-summary">
+            <h3>${tqc_ajax.strings.your_score || 'Your Score:'}</h3>
+            <div class="tqc-score">
+              <span class="tqc-score-value">${data.score}</span>
+              <span class="tqc-score-label">${tqc_ajax.strings.points || 'points'}</span>
+            </div>
+            <p>${tqc_ajax.strings.correct_answers || 'Correct answers:'} ${data.correct_answers} ${tqc_ajax.strings.out_of || 'out of'} ${data.total_questions}</p>
+          </div>
+      `;
+      
+      // Add winners section if there are winners
+      if (data.winners && data.winners.length > 0) {
+        resultHtml += `
+          <div class="tqc-winner-section">
+            <h3>🏆 ${tqc_ajax.strings.winner_selection || 'Winner Selection'}</h3>
+        `;
+        
+        if (data.winners.length > 1) {
+          resultHtml += `
+            <p>${tqc_ajax.strings.multiple_winners || 'There are multiple participants with the same top score!'}</p>
+            <p>${tqc_ajax.strings.spin_wheel_instruction || 'Click the button below to spin the wheel and select the winner:'}</p>
+            <button id="tqc-spin-wheel-result" class="tqc-btn tqc-btn-primary" data-quiz-id="${data.quiz_id || ''}">
+              ${tqc_ajax.strings.spin_the_wheel || '🎯 Spin the Wheel'}
+            </button>
+            <div id="tqc-wheel-container-result" class="tqc-wheel-container" style="display: none;">
+              <div id="tqc-wheel-result" class="tqc-wheel">
+          `;
+          
+          data.winners.forEach(winner => {
+            resultHtml += `<div class="tqc-wheel-segment" data-winner="${winner.id}">${winner.full_name}</div>`;
+          });
+          
+          resultHtml += `
+              </div>
+              <div id="tqc-wheel-pointer-result"></div>
+            </div>
+            <div id="tqc-winner-result-display" class="tqc-winner-result" style="display: none;">
+              <h3>🎉 ${tqc_ajax.strings.winner_selected || 'Winner Selected!'}</h3>
+              <div id="tqc-winner-details-result"></div>
+            </div>
+          `;
+        } else {
+          // Single winner
+          const winner = data.winners[0];
+          resultHtml += `
+            <div class="tqc-single-winner">
+              <div class="tqc-winner-reveal">
+                <div class="tqc-winner-crown">👑</div>
+                <h3 class="tqc-winner-name">${winner.full_name}</h3>
+                <div class="tqc-winner-celebration">
+                  <span>🎉</span>
+                  <span>🏆</span>
+                  <span>🎊</span>
+                </div>
+                <div class="tqc-winner-details">
+                  <p><strong>${tqc_ajax.strings.email || 'Email:'}</strong> ${winner.email}</p>
+                  <p><strong>${tqc_ajax.strings.college_company || 'College/Company:'}</strong> ${winner.college_company}</p>
+                  <p><strong>${tqc_ajax.strings.city || 'City:'}</strong> ${winner.city}</p>
+                  <p><strong>${tqc_ajax.strings.score || 'Score:'}</strong> ${winner.score} ${tqc_ajax.strings.points || 'points'}</p>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+        
+        resultHtml += '</div>';
+      }
+      
+      resultHtml += '</div>';
+      
+      // Show the result
+      $('#tqc-result').show().html(resultHtml);
     },
 
     // Show message with enhanced styling
@@ -1349,7 +1480,8 @@
       console.log('=== DELAYED INITIALIZATION CHECK ===');
 
       const quizForm = $('#tqc-quiz-form');
-      const isSingleMode = quizForm.data('single-mode') === '1';
+      // Use attr() instead of data() to avoid potential caching issues
+      const isSingleMode = quizForm.attr('data-single-mode') === '1';
 
       if (isSingleMode && !TQCFrontend.state.singleQuestionMode) {
         console.log(
@@ -1417,7 +1549,7 @@
   TQCFrontend.initResultsInteractiveElements = function () {
     // Bind events for spin wheel buttons
     $('.tqc-spin-wheel-announcement').off('click').on('click', function () {
-      const quizId = $(this).data('quiz-id');
+      const quizId = $(this).attr('data-quiz-id');
       TQCFrontend.spinWheel(quizId);
     });
   };
