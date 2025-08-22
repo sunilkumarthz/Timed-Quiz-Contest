@@ -343,7 +343,7 @@
       }, (response) => {
         if (response && response.success) {
           location.reload();
-          this.showResult(response.data);
+          //this.showResult(response.data);
 
         } else {
           console.error('Auto submit failed:', response);

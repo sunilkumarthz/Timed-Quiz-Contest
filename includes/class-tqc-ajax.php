@@ -518,8 +518,119 @@ class TQC_AJAX
     /**
      * Auto submit quiz on timeout - Fixed version
      */
+    // public function auto_submit_quiz()
+    // {
+    //     check_ajax_referer('tqc_nonce', 'nonce');
+
+    //     if (!isset($_POST['quiz_id']) || !isset($_POST['user_id']) || !isset($_POST['answers'])) {
+    //         wp_send_json_error(array('message' => 'Quiz ID, user ID, and answers are required.'));
+    //     }
+
+    //     $quiz_id = intval($_POST['quiz_id']);
+    //     $user_id = intval($_POST['user_id']);
+    //     $answers = json_decode(stripslashes($_POST['answers']), true);
+    //     $time_taken = isset($_POST['time_taken']) ? intval($_POST['time_taken']) : 0;
+
+    //     if (json_last_error() !== JSON_ERROR_NONE) {
+    //         wp_send_json_error(array('message' => 'Invalid answers data format.'));
+    //     }
+
+    //     $database = new TQC_Database();
+
+    //     // Get quiz settings
+    //     $quiz = $database->get_quiz_by_id($quiz_id);
+    //     if (!$quiz) {
+    //         wp_send_json_error(array('message' => 'Quiz not found.'));
+    //     }
+
+    //     // Check if user has already taken this quiz
+    //     if ($database->has_user_taken_quiz($user_id, $quiz_id)) {
+    //         // Check if retake is allowed
+    //         if (!TQC_Settings::get_setting('allow_retake', false)) {
+    //             wp_send_json_error(array('message' => 'You have already taken this quiz.'));
+    //         }
+    //         // Check if user has reached max attempts
+    //         if (!TQC_Settings::can_retake_quiz($user_id, $quiz_id)) {
+    //             wp_send_json_error(array('message' => 'You have reached the maximum number of attempts for this quiz.'));
+    //         }
+    //     }
+
+    //     // Calculate score
+    //     $questions = $database->get_quiz_questions($quiz_id);
+    //     $score = 0;
+    //     $correct_answers = 0;
+    //     $total_questions = count($questions);
+    //     $answers_data = array();
+
+    //     foreach ($questions as $question) {
+    //         $user_answer = isset($answers[$question->id]) ? intval($answers[$question->id]) : 0;
+    //         $is_correct = ($user_answer === intval($question->correct_answer));
+
+    //         $answers_data[$question->id] = array(
+    //             'question' => $question->question_title,
+    //             'user_answer' => $user_answer,
+    //             'correct_answer' => intval($question->correct_answer),
+    //             'is_correct' => $is_correct,
+    //             'weight' => intval($question->weight),
+    //             'options' => array(
+    //                 '1' => $question->option_1,
+    //                 '2' => $question->option_2,
+    //                 '3' => $question->option_3,
+    //                 '4' => $question->option_4
+    //             )
+    //         );
+
+    //         if ($is_correct) {
+    //             $score += intval($question->weight);
+    //             $correct_answers++;
+    //         }
+    //     }
+
+    //     // Save result
+    //     $result_data = array(
+    //         'user_id' => $user_id,
+    //         'quiz_id' => $quiz_id,
+    //         'score' => $score,
+    //         'total_questions' => $total_questions,
+    //         'correct_answers' => $correct_answers,
+    //         'skipped_questions' => 0,
+    //         'negative_points' => 0,
+    //         'time_taken' => $time_taken,
+    //         'answers_data' => json_encode($answers_data)
+    //     );
+
+    //     $result_id = $database->save_result($result_data);
+
+    //     if ($result_id) {
+    //         // Get updated results and check for winners
+    //         $results = $database->get_quiz_results($quiz_id);
+    //         $winners = $database->get_quiz_winners($quiz_id);
+
+    //         wp_send_json_success(array(
+    //             'result_id' => $result_id,
+    //             'score' => $score,
+    //             'total_questions' => $total_questions,
+    //             'correct_answers' => $correct_answers,
+    //             'skipped_questions' => 0,
+    //             'negative_points' => 0,
+    //             'time_taken' => $time_taken,
+    //             'winners' => $winners,
+    //             'user_rank' => $this->get_user_rank($results, $user_id),
+    //             'message' => __('Quiz auto-submitted due to timeout.', 'timed-quiz-contest')
+    //         ));
+    //     } else {
+    //         wp_send_json_error(array('message' => 'Error auto-submitting quiz.'));
+    //     }
+    // }
+
+    /**
+     * Auto submit quiz on timeout - Fixed version to match tqc_submit_quiz
+     */
     public function auto_submit_quiz()
     {
+        // Add debugging
+        error_log('TQC Auto Submit Quiz - POST data: ' . print_r($_POST, true));
+
         check_ajax_referer('tqc_nonce', 'nonce');
 
         if (!isset($_POST['quiz_id']) || !isset($_POST['user_id']) || !isset($_POST['answers'])) {
@@ -528,19 +639,26 @@ class TQC_AJAX
 
         $quiz_id = intval($_POST['quiz_id']);
         $user_id = intval($_POST['user_id']);
-        $answers = json_decode(stripslashes($_POST['answers']), true);
+        $answers_json = wp_unslash($_POST['answers']);
         $time_taken = isset($_POST['time_taken']) ? intval($_POST['time_taken']) : 0;
 
+        error_log('TQC Auto Submit Quiz - Answers JSON: ' . $answers_json);
+
+        $detailed_answers = json_decode($answers_json, true);
         if (json_last_error() !== JSON_ERROR_NONE) {
+            error_log('TQC Auto Submit Quiz - JSON decode error: ' . json_last_error_msg());
             wp_send_json_error(array('message' => 'Invalid answers data format.'));
         }
 
         $database = new TQC_Database();
 
-        // Get quiz settings
+        // Get quiz and user data
         $quiz = $database->get_quiz_by_id($quiz_id);
-        if (!$quiz) {
-            wp_send_json_error(array('message' => 'Quiz not found.'));
+        $user = $database->get_user_by_id($user_id);
+
+        if (!$quiz || !$user) {
+            error_log('TQC Auto Submit Quiz - Invalid quiz or user');
+            wp_send_json_error(array('message' => 'Invalid quiz or user.'));
         }
 
         // Check if user has already taken this quiz
@@ -555,23 +673,74 @@ class TQC_AJAX
             }
         }
 
-        // Calculate score
+        // Get questions
         $questions = $database->get_quiz_questions($quiz_id);
+        if (empty($questions)) {
+            error_log('TQC Auto Submit Quiz - No questions found');
+            wp_send_json_error(array('message' => 'No questions found for this quiz.'));
+        }
+
         $score = 0;
         $correct_answers = 0;
+        $skipped_questions = 0;
+        $negative_points = 0;
         $total_questions = count($questions);
         $answers_data = array();
 
         foreach ($questions as $question) {
-            $user_answer = isset($answers[$question->id]) ? intval($answers[$question->id]) : 0;
-            $is_correct = ($user_answer === intval($question->correct_answer));
+            $question_id = $question->id;
+            $user_answer = null;
+            $is_correct = false;
+            $is_skipped = false;
+            $points_earned = 0;
+            $points_lost = 0;
+            $time_spent = 0;
 
-            $answers_data[$question->id] = array(
+            if (isset($detailed_answers[$question_id])) {
+                $answer_data = $detailed_answers[$question_id];
+
+                // Handle both answer formats (direct answer or nested answer object)
+                if (isset($answer_data['answer'])) {
+                    $user_answer = intval($answer_data['answer']);
+                } else {
+                    // Fallback to direct answer value
+                    $user_answer = intval($answer_data);
+                }
+
+                $time_spent = isset($answer_data['timeSpent']) ? intval($answer_data['timeSpent']) : 0;
+
+                // Check if question was skipped (no answer provided or answer is 0)
+                if ($user_answer === null || $user_answer === 0) {
+                    $is_skipped = true;
+                    $skipped_questions++;
+                    $points_lost = isset($quiz->skip_negative_points) ? intval($quiz->skip_negative_points) : 0;
+                    $negative_points += $points_lost;
+                } else {
+                    $is_correct = ($user_answer == intval($question->correct_answer));
+                    if ($is_correct) {
+                        $correct_answers++;
+                        $points_earned = intval($question->weight);
+                        $score += $points_earned;
+                    }
+                }
+            } else {
+                // Question not answered - mark as skipped
+                $is_skipped = true;
+                $skipped_questions++;
+                $points_lost = isset($quiz->skip_negative_points) ? intval($quiz->skip_negative_points) : 0;
+                $negative_points += $points_lost;
+            }
+
+            // Store answer data (same format as tqc_submit_quiz)
+            $answers_data[$question_id] = array(
                 'question' => $question->question_title,
                 'user_answer' => $user_answer,
                 'correct_answer' => intval($question->correct_answer),
                 'is_correct' => $is_correct,
-                'weight' => intval($question->weight),
+                'is_skipped' => $is_skipped,
+                'points_earned' => $points_earned,
+                'points_lost' => $points_lost,
+                'time_spent' => $time_spent,
                 'options' => array(
                     '1' => $question->option_1,
                     '2' => $question->option_2,
@@ -579,48 +748,70 @@ class TQC_AJAX
                     '4' => $question->option_4
                 )
             );
-
-            if ($is_correct) {
-                $score += intval($question->weight);
-                $correct_answers++;
-            }
         }
 
-        // Save result
+        // Calculate final score (subtract negative points)
+        $final_score = max(0, $score - $negative_points);
+
+        error_log("TQC Auto Submit Quiz - Final Score: $final_score, Correct: $correct_answers, Skipped: $skipped_questions");
+
+        // Save result (same format as tqc_submit_quiz)
         $result_data = array(
             'user_id' => $user_id,
             'quiz_id' => $quiz_id,
-            'score' => $score,
+            'score' => $final_score,
             'total_questions' => $total_questions,
             'correct_answers' => $correct_answers,
-            'skipped_questions' => 0,
-            'negative_points' => 0,
+            'skipped_questions' => $skipped_questions,
+            'negative_points' => $negative_points,
             'time_taken' => $time_taken,
             'answers_data' => json_encode($answers_data)
         );
 
         $result_id = $database->save_result($result_data);
 
-        if ($result_id) {
-            // Get updated results and check for winners
-            $results = $database->get_quiz_results($quiz_id);
-            $winners = $database->get_quiz_winners($quiz_id);
-
-            wp_send_json_success(array(
-                'result_id' => $result_id,
-                'score' => $score,
-                'total_questions' => $total_questions,
-                'correct_answers' => $correct_answers,
-                'skipped_questions' => 0,
-                'negative_points' => 0,
-                'time_taken' => $time_taken,
-                'winners' => $winners,
-                'user_rank' => $this->get_user_rank($results, $user_id),
-                'message' => __('Quiz auto-submitted due to timeout.', 'timed-quiz-contest')
-            ));
-        } else {
-            wp_send_json_error(array('message' => 'Error auto-submitting quiz.'));
+        if (!$result_id) {
+            error_log('TQC Auto Submit Quiz - Failed to save result');
+            wp_send_json_error(array('message' => 'Failed to save quiz result.'));
         }
+
+        // Save detailed answers (same as tqc_submit_quiz)
+        if ($result_id) {
+            foreach ($answers_data as $question_id => $answer_info) {
+                $database->save_detailed_answer(
+                    $result_id,
+                    $question_id,
+                    $answer_info['user_answer'],
+                    $answer_info['is_correct'],
+                    $answer_info['is_skipped'],
+                    $answer_info['points_earned'],
+                    $answer_info['points_lost'],
+                    $answer_info['time_spent']
+                );
+            }
+        }
+
+        // Get updated results and check for winners (same as tqc_submit_quiz)
+        $results = $database->get_quiz_results($quiz_id);
+        $winners = $database->get_quiz_winners($quiz_id);
+
+        // Prepare response data (same format as tqc_submit_quiz)
+        $response_data = array(
+            'result_id' => $result_id,
+            'score' => $final_score,
+            'total_questions' => $total_questions,
+            'correct_answers' => $correct_answers,
+            'skipped_questions' => $skipped_questions,
+            'negative_points' => $negative_points,
+            'answers_data' => $answers_data,
+            'winners' => $winners,
+            'user_rank' => $this->get_user_rank($results, $user_id),
+            'quiz_title' => $quiz->title,
+            'message' => __('Quiz auto-submitted due to timeout.', 'timed-quiz-contest')
+        );
+
+        error_log('TQC Auto Submit Quiz - Success! Result ID: ' . $result_id);
+        wp_send_json_success($response_data);
     }
 
     /**

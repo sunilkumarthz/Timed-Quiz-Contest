@@ -85,7 +85,7 @@ border: 2px solid #fff;
 }
 
 .tqc-sponsor-logo:hover {
-  transform: translateY(-2px);
+
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
@@ -240,7 +240,7 @@ border: 2px solid #fff;
 .tqc-btn-primary:hover {
   background: transparent;
   color: white;
-  transform: translateY(-2px);
+
   border: 2px solid #000;
 }
 
@@ -681,7 +681,7 @@ border: 2px solid #fff;
 }
 
 .tqc-prize-category:hover {
-  transform: translateY(-2px);
+
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
@@ -748,7 +748,7 @@ border: 2px solid #fff;
 }
 
 .tqc-sponsor-logo:hover {
-  transform: translateY(-2px);
+
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
@@ -1807,6 +1807,7 @@ border: 2px solid #fff;
 
 .tqc-btn-skip {
   background: #ff6b6b;
+  border: 2px solid #ff6b6b;
   color: white;
   border: none;
   padding: 12px 24px;
@@ -1824,7 +1825,8 @@ border: 2px solid #fff;
 
 .tqc-btn-skip:hover {
   background: #ff5252;
-  transform: translateY(-2px);
+  border: 2px solid #ff6b6b;
+
   box-shadow: 0 4px 12px rgba(255, 107, 107, 0.3);
 }
 
@@ -1875,7 +1877,7 @@ border: 2px solid #fff;
 .tqc-btn-next:hover {
   background: transparent;
   border: 2px solid #000;
-  transform: translateY(-2px);
+
 }
 
 .tqc-btn-next:disabled {
@@ -2055,7 +2057,7 @@ border: 2px solid #fff;
 .tqc-single-question-mode .tqc-option:hover {
   background: #000;
   border-color: #000;
-  transform: translateY(-2px);
+
   color: #fff;
 }
 
@@ -2356,7 +2358,7 @@ border: 2px solid #fff;
 
 .tqc-tie-break-button:hover {
   background: #e67e22;
-  transform: translateY(-2px);
+
   box-shadow: 0 4px 12px rgba(243, 156, 18, 0.3);
 }
 

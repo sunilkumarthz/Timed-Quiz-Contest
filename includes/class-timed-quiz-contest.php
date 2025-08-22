@@ -100,14 +100,14 @@ class Timed_Quiz_Contest
             'tqc-frontend',
             TQC_PLUGIN_URL . 'assets/css/frontend.css',
             array(),
-            TQC_PLUGIN_VERSION
+            strtotime("now")
         );
 
         wp_enqueue_script(
             'tqc-frontend',
             TQC_PLUGIN_URL . 'assets/js/frontend.js',
             array('jquery'),
-            TQC_PLUGIN_VERSION,
+            strtotime("now"),
             true
         );
 
@@ -134,14 +134,14 @@ class Timed_Quiz_Contest
             'tqc-admin',
             TQC_PLUGIN_URL . 'assets/css/admin.css',
             array(),
-            TQC_PLUGIN_VERSION
+            strtotime("now")
         );
 
         wp_enqueue_script(
             'tqc-admin',
             TQC_PLUGIN_URL . 'assets/js/admin.js',
             array('jquery'),
-            TQC_PLUGIN_VERSION,
+            strtotime("now"),
             true
         );
 
