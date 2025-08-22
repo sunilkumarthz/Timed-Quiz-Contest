@@ -2043,7 +2043,7 @@ border: 2px solid #fff;
   background: #f8f9fa;
   border: 2px solid #e9ecef;
   border-radius: 10px;
-  padding: 15px 20px;
+  padding: 10px;
   margin: 10px 0;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -2071,9 +2071,13 @@ border: 2px solid #fff;
 }
 
 .tqc-single-question-mode .tqc-option span {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 500;
   color: #333;
+}
+
+.tqc-single-question-mode .tqc-option:hover span{
+  color: #fff;
 }
 
 /* Loading state for navigation buttons */
@@ -2404,4 +2408,12 @@ border: 2px solid #fff;
   .tqc-countdown {
     font-size: 36px;
   }
+}
+
+
+
+input:-webkit-autofill {
+  background-color: transparent !important;
+  -webkit-text-fill-color: #fff !important;
+  transition: background-color 5000s ease-in-out 0s;
 }

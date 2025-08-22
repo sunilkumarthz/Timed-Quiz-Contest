@@ -388,8 +388,8 @@ class TQC_Shortcode
     ?>
         <div class="tqc-container">
             <div class="tqc-completed">
-                <h2><?php _e('Quiz Already Completed', 'timed-quiz-contest'); ?></h2>
-                <p><?php _e('You have already completed this quiz.', 'timed-quiz-contest'); ?></p>
+                <h2><?php _e('Quiz Completed', 'timed-quiz-contest'); ?></h2>
+                <p><?php _e('You have completed this quiz.', 'timed-quiz-contest'); ?></p>
 
                 <div class="tqc-score-summary">
                     <h3><?php _e('Your Score:', 'timed-quiz-contest'); ?></h3>
@@ -402,7 +402,7 @@ class TQC_Shortcode
                 </div>
 
                 <?php if ($is_quiz_completed && !empty($winners)): ?>
-                    <div class="tqc-winner-section">
+                    <div class="tqc-winner-section" style="display: none !important;">
                         <h3><?php _e('🏆 Winner Selection', 'timed-quiz-contest'); ?></h3>
                         <?php if (count($winners) > 1): ?>
                             <p><?php printf(__('There are %d participants with the same top score of %d points!', 'timed-quiz-contest'), count($winners), $winners[0]->score); ?></p>

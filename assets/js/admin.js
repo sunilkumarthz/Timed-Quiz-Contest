@@ -861,7 +861,7 @@
     copyShortcode: function (element) {
       DEBUG.log('Copying shortcode...');
 
-      const shortcode = element.text();
+      const shortcode = element.text().trim().replace(/\s+/g, ' ');
 
       // Use modern clipboard API if available
       if (navigator.clipboard && window.isSecureContext) {
@@ -1313,12 +1313,12 @@
       DEBUG.log('Setting prize image for category:', prizeCategory, attachment);
 
       const prizeItem = $(`[data-prize-category="${prizeCategory}"]`).closest('tr');
-      
+
       if (prizeItem.length > 0) {
         // Set hidden fields
         prizeItem.find(`input[name="prize_distribution[${prizeCategory}][prize_image_attachment_id]"]`).val(attachment.id);
         prizeItem.find(`input[name="prize_distribution[${prizeCategory}][prize_image_url]"]`).val(attachment.url);
-        
+
         // Update preview
         const preview = prizeItem.find(`.prize-image-preview[data-prize-category="${prizeCategory}"]`);
         preview.html(`
@@ -1336,15 +1336,15 @@
       DEBUG.log('Removing prize image for category:', prizeCategory);
 
       const prizeItem = $(`[data-prize-category="${prizeCategory}"]`).closest('tr');
-      
+
       if (prizeItem.length > 0) {
         // Clear hidden fields
         prizeItem.find(`input[name="prize_distribution[${prizeCategory}][prize_image_attachment_id]"]`).val('');
         prizeItem.find(`input[name="prize_distribution[${prizeCategory}][prize_image_url]"]`).val('');
-        
+
         // Hide preview
         prizeItem.find(`.prize-image-preview[data-prize-category="${prizeCategory}"]`).html('').hide();
-        
+
         // Hide remove button
         prizeItem.find(`.remove-prize-image-btn[data-prize-category="${prizeCategory}"]`).hide();
 

@@ -198,7 +198,7 @@ $has_quizzes = !empty($quizzes);
                         <br><br>
                         <input type="text" name="prize_distribution[top_1][prize]" value="<?php echo esc_attr($prize_distribution['top_1']['prize']); ?>" class="regular-text" placeholder="Grand Prize">
                         <br><br>
-                        
+
                         <!-- Prize Image -->
                         <div class="tqc-media-upload">
                             <input type="hidden" name="prize_distribution[top_1][prize_image_attachment_id]" value="">
@@ -208,7 +208,7 @@ $has_quizzes = !empty($quizzes);
                         </div>
                         <div class="prize-image-preview" data-prize-category="top_1" style="display: none;"></div>
                         <br><br>
-                        
+
                         <!-- Multiple Sponsors Selection -->
                         <div class="prize-sponsors-selection">
                             <label><strong><?php _e('Select Sponsors:', 'timed-quiz-contest'); ?></strong></label><br>
@@ -224,7 +224,7 @@ $has_quizzes = !empty($quizzes);
                         <br><br>
                         <input type="text" name="prize_distribution[top_2][prize]" value="<?php echo esc_attr($prize_distribution['top_2']['prize']); ?>" class="regular-text" placeholder="Second Prize">
                         <br><br>
-                        
+
                         <!-- Prize Image -->
                         <div class="tqc-media-upload">
                             <input type="hidden" name="prize_distribution[top_2][prize_image_attachment_id]" value="">
@@ -234,7 +234,7 @@ $has_quizzes = !empty($quizzes);
                         </div>
                         <div class="prize-image-preview" data-prize-category="top_2" style="display: none;"></div>
                         <br><br>
-                        
+
                         <!-- Multiple Sponsors Selection -->
                         <div class="prize-sponsors-selection">
                             <label><strong><?php _e('Select Sponsors:', 'timed-quiz-contest'); ?></strong></label><br>
@@ -250,7 +250,7 @@ $has_quizzes = !empty($quizzes);
                         <br><br>
                         <input type="text" name="prize_distribution[top_10][prize]" value="<?php echo esc_attr($prize_distribution['top_10']['prize']); ?>" class="regular-text" placeholder="Third Prize">
                         <br><br>
-                        
+
                         <!-- Prize Image -->
                         <div class="tqc-media-upload">
                             <input type="hidden" name="prize_distribution[top_10][prize_image_attachment_id]" value="">
@@ -260,7 +260,7 @@ $has_quizzes = !empty($quizzes);
                         </div>
                         <div class="prize-image-preview" data-prize-category="top_10" style="display: none;"></div>
                         <br><br>
-                        
+
                         <!-- Multiple Sponsors Selection -->
                         <div class="prize-sponsors-selection">
                             <label><strong><?php _e('Select Sponsors:', 'timed-quiz-contest'); ?></strong></label><br>
@@ -276,7 +276,7 @@ $has_quizzes = !empty($quizzes);
                         <br><br>
                         <input type="text" name="prize_distribution[top_20][prize]" value="<?php echo esc_attr($prize_distribution['top_20']['prize']); ?>" class="regular-text" placeholder="Honorable Mention">
                         <br><br>
-                        
+
                         <!-- Prize Image -->
                         <div class="tqc-media-upload">
                             <input type="hidden" name="prize_distribution[top_20][prize_image_attachment_id]" value="">
@@ -286,7 +286,7 @@ $has_quizzes = !empty($quizzes);
                         </div>
                         <div class="prize-image-preview" data-prize-category="top_20" style="display: none;"></div>
                         <br><br>
-                        
+
                         <!-- Multiple Sponsors Selection -->
                         <div class="prize-sponsors-selection">
                             <label><strong><?php _e('Select Sponsors:', 'timed-quiz-contest'); ?></strong></label><br>
@@ -382,9 +382,7 @@ $has_quizzes = !empty($quizzes);
                                 ?>
                             </td>
                             <td>
-                                <code class="tqc-shortcode" data-shortcode='[timed_quiz id="<?php echo esc_attr($quiz->id); ?>"]' style="cursor: pointer; background: #f1f1f1; padding: 4px 8px; border-radius: 3px;" title="Click to copy">
-                                    [timed_quiz id="<?php echo esc_attr($quiz->id); ?>"]
-                                </code>
+                                <code class="tqc-shortcode" data-shortcode='[timed_quiz id="<?php echo esc_attr($quiz->id); ?>"]' title="Click to copy">[timed_quiz id="<?php echo esc_attr($quiz->id); ?>"]</code>
                             </td>
                             <td><?php echo esc_html(date('M j, Y', strtotime($quiz->created_date))); ?></td>
 
